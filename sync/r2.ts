@@ -1,6 +1,6 @@
 import { AwsClient } from 'aws4fetch'
 
-const fail = (status: number) => Object.assign(new Error(`r2 ${status}`), { endpoint: 'r2', status }) // endpoint and status reach the log and last_error
+const fail = (status: number) => Object.assign(new Error(`r2 ${status}`), { endpoint: 'storage', status }) // endpoint and status reach the log and last_error ('r2' would be dropped for its digit)
 
 // Cloudflare R2 over the S3 API. Keys are relative paths such as fit/<id>.zip. Errors carry only the status.
 export class R2 {
