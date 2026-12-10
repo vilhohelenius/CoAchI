@@ -1,10 +1,28 @@
 # CoAchI
 
-A personal training dashboard and AI coach built on the Garmin Personal API. It shows today's readiness and training status, activities with routes and intervals, mileage, records, steps and goals, and it has a coach chat.
+A personal training dashboard and AI coach built on the Garmin Personal API. It shows today's readiness and training status, activities with routes and intervals, a route heatmap, mileage, records, load and recovery trends, sleep and HRV, shoe mileage, steps and goals. A coach writes a morning brief and a daily suggestion, and a chat answers questions about your own training.
 
-Status: design phase. The clickable mock lives in `design/`, the architecture in `docs/plan.md`.
+Status: working and in daily use by its author. It is a single-user project: bring your own Garmin API key. Not affiliated with Garmin. All data in the mocks and test fixtures is invented.
 
-This is a single-user project. Bring your own Garmin API key. Not affiliated with Garmin. All data in the mocks is invented.
+## How it works
+
+- **Sync**: a GitHub Actions job (`sync/`) pulls from Garmin every three hours, decodes the FIT files and writes to Cloudflare D1 and R2. It also recomputes the derived metrics.
+- **Metrics**: plain, tested functions in `src/metrics/` (load, readiness, HRV, sleep, records, goals, correlations). The coach explains the numbers, it does not invent them.
+- **Dashboard**: a Preact single-page app in `web/`, served with the API by a Cloudflare Worker (Hono) behind Cloudflare Access.
+- **Coach**: a Claude API loop with a monthly spend cap (`src/coach.ts`). The same tool registry (`src/tools.ts`) is also exposed as an MCP server, a second Worker (`src/mcp/`, setup in `docs/mcp.md`).
+
+The architecture is in `docs/plan.md`, the metric formulas in `docs/metrics.md`, and the clickable design mock in `design/`.
+
+## Develop
+
+```
+npm ci
+npm run web:dev      # dashboard
+npm run typecheck
+npm test
+```
+
+Copy `wrangler.example.toml` to `wrangler.toml` and fill in your own ids and secrets; they are not committed.
 
 ## Tests
 
