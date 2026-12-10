@@ -43,6 +43,17 @@ describe('stages are idempotent', () => {
   })
 })
 
+describe('FIT storage failure', () => {
+  it('leaves the activity to be retried instead of marking its file bad', async () => {
+    setSink(() => {})
+    const db = new LocalStore(':memory:'); db.migrate('migrations')
+    const c = { g: fake, db, today: '2030-01-02', outDir: '', put: async () => { throw new Error('r2 403') } }
+    await steadyActivities(c)
+    await expect(fitStage(c)).rejects.toThrow('r2 403')
+    expect(await db.all(`SELECT DISTINCT fit_status s FROM activities`)).toEqual([{ s: 'none' }])
+  })
+})
+
 describe('D1 REST adapter (mocked fetch)', () => {
   it('batches 100 statements per request, parses results, errors carry status only', async () => {
     const bodies: any[] = []

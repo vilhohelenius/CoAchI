@@ -84,7 +84,7 @@ const c: Ctx = { g, db, today: localToday(), outDir, deadline: Date.now() + budg
 
 try {
   await setState(db, 'run_started_at', String(Date.now()))
-  if (mode === 'steady') { await steadyActivities(c); await steadyWellness(c, Number(process.env.DAYS ?? 3)); await zones(c); await fitStage(c); await assignShoes(db); await recompute(db, c.today, args.includes('--full')); await recordsStage(db, c.today, outDir); await routesStage(db, outDir, r2 ?? undefined) }
+  if (mode === 'steady') { await steadyActivities(c); await steadyWellness(c, Number(process.env.DAYS ?? 3)); await zones(c); let fitError: unknown; await fitStage(c).catch((e) => { fitError = e }); await assignShoes(db); await recompute(db, c.today, args.includes('--full')); await recordsStage(db, c.today, outDir); await routesStage(db, outDir, r2 ?? undefined); if (fitError) throw fitError } // a FIT or storage failure must not stop the numbers above
   else if (mode === 'backfill') { const r = await backfill(c); log('backfill', { status: r }); if (r === 'done') { await fitStage(c); await assignShoes(db); await recompute(db, c.today, true); await recordsStage(db, c.today, outDir) } }
   else if (mode === 'fit') await fitStage(c)
   else throw new Error('mode')

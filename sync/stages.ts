@@ -130,23 +130,26 @@ export async function fitStage(c: Ctx, max = Infinity) {
   const put = c.put ?? (async (k: string, b: Uint8Array) => { mkdirSync(`${c.outDir}/${k.split('/')[0]}`, { recursive: true }); writeFileSync(`${c.outDir}/${k}`, b) })
   for (const { id, type } of todo) {
     if (c.deadline && Date.now() > c.deadline) break
+    let zip: Uint8Array, p: Parsed
     try {
-      const zip: Uint8Array = await c.g.get('fit', `/download-service/files/activity/${id}`, {}, true)
+      zip = await c.g.get('fit', `/download-service/files/activity/${id}`, {}, true)
       if (!zip) throw new GarminError('fit', 204)
-      await put(`fit/${id}.zip`, zip)
-      const p = parseFit(unzipFit(zip))
-      await put(`streams/${id}.json.gz`, gzipSync(js(p.streams)))
-      await put(`detail/${id}.json`, Buffer.from(js(buildDetail(p.streams)))) // small, downsampled, read by the Worker
-      await c.db.batch([
-        ...parsedStmts(id, p), ...(/running/.test(type ?? '') ? effortStmts(id, p.streams) : []), // best efforts are for runs only
-        [`UPDATE activities SET fit_status='ok', fit_r2_key=?, rpe=COALESCE(?,rpe), feel=COALESCE(?,feel) WHERE id=?`, [`fit/${id}.zip`, p.rpe, p.feel, id]],
-      ])
-      ok++
+      p = parseFit(unzipFit(zip))
     } catch (e) {
       if (e instanceof GarminError && e.status !== 404 && e.status !== 204 && e.status !== 400) throw e // transient: leave 'none', retry next run
       await c.db.batch([[`UPDATE activities SET fit_status='error' WHERE id=?`, [id]]])
       failed++
+      continue
     }
+    // storage errors are thrown, never recorded as a bad file: the row stays 'none' and the next run retries
+    await put(`fit/${id}.zip`, zip)
+    await put(`streams/${id}.json.gz`, gzipSync(js(p.streams)))
+    await put(`detail/${id}.json`, Buffer.from(js(buildDetail(p.streams)))) // small, downsampled, read by the Worker
+    await c.db.batch([
+      ...parsedStmts(id, p), ...(/running/.test(type ?? '') ? effortStmts(id, p.streams) : []), // best efforts are for runs only
+      [`UPDATE activities SET fit_status='ok', fit_r2_key=?, rpe=COALESCE(?,rpe), feel=COALESCE(?,feel) WHERE id=?`, [`fit/${id}.zip`, p.rpe, p.feel, id]],
+    ])
+    ok++
   }
   log('fit', { ok, failed, pending: todo.length - ok - failed })
 }

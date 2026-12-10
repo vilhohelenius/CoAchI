@@ -1,5 +1,7 @@
 import { AwsClient } from 'aws4fetch'
 
+const fail = (status: number) => Object.assign(new Error(`r2 ${status}`), { endpoint: 'r2', status }) // endpoint and status reach the log and last_error
+
 // Cloudflare R2 over the S3 API. Keys are relative paths such as fit/<id>.zip. Errors carry only the status.
 export class R2 {
   private c: AwsClient
@@ -21,17 +23,17 @@ export class R2 {
   async exists(key: string) {
     const r = await this.send('HEAD', key)
     if (r.status === 404) return false
-    if (!r.ok) throw new Error(`r2 ${r.status}`)
+    if (!r.ok) throw fail(r.status)
     return true
   }
   async get(key: string) {
     const r = await this.send('GET', key)
     if (r.status === 404) return null
-    if (!r.ok) throw new Error(`r2 ${r.status}`)
+    if (!r.ok) throw fail(r.status)
     return new Uint8Array(await r.arrayBuffer())
   }
   async put(key: string, body: Uint8Array) {
     const r = await this.send('PUT', key, body)
-    if (!r.ok) throw new Error(`r2 ${r.status}`)
+    if (!r.ok) throw fail(r.status)
   }
 }
